@@ -83,7 +83,7 @@ function ErrorMessage({
       {status ? <p className="text-sm text-gray-500">{status}</p> : null}
       <h1 className="text-3xl font-bold">{heading}</h1>
       {/* A plain link, so leaving an error page always does a full page load. */}
-      <a href="/" className="mt-6 text-blue-500 underline">
+      <a href="/" className="mt-6 text-blue-700 underline">
         Back to Kitten Critic
       </a>
     </main>

@@ -78,6 +78,10 @@ The database seed script creates a user you can log in with:
 - user sessions, and verifying them [./app/session.server.ts](./app/session.server.ts)
 - the voting page [./app/routes/kittens.tsx](./app/routes/kittens.tsx)
 - the leaderboard page [./app/routes/leaderboard.tsx](./app/routes/leaderboard.tsx)
+- fetching and filtering kittens from Imgur [./app/imgur.server.ts](./app/imgur.server.ts)
+- which URLs may be stored and shown, and image/video detection [./app/media.ts](./app/media.ts)
+- login and sign-up rate limits [./app/rate-limit.server.ts](./app/rate-limit.server.ts)
+- response security headers [./app/entry.server.tsx](./app/entry.server.tsx)
 - the database schema [./prisma/schema.prisma](./prisma/schema.prisma)
 
 ## Deployment
