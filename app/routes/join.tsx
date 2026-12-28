@@ -1,5 +1,6 @@
 import type {
   ActionFunction,
+  HeadersFunction,
   LoaderFunction,
   MetaFunction,
 } from "@remix-run/node";
@@ -10,6 +11,11 @@ import * as React from "react";
 import { getUserId, createUserSession } from "~/session.server";
 
 import { createUser, getUserByEmail } from "~/models/user.server";
+import {
+  getClientIp,
+  joinIpLimiter,
+  TOO_MANY_ATTEMPTS,
+} from "~/rate-limit.server";
 import { safeRedirect, validateEmail } from "~/utils";
 
 export const loader: LoaderFunction = async ({ request }) => {
@@ -17,6 +23,8 @@ export const loader: LoaderFunction = async ({ request }) => {
   if (userId) return redirect("/");
   return json({});
 };
+
+const MIN_PASSWORD_LENGTH = 8;
 
 interface ActionData {
   errors: {
@@ -27,7 +35,8 @@ interface ActionData {
 
 export const action: ActionFunction = async ({ request }) => {
   const formData = await request.formData();
-  const email = formData.get("email");
+  const rawEmail = formData.get("email");
+  const email = typeof rawEmail === "string" ? rawEmail.trim() : rawEmail;
   const password = formData.get("password");
   const redirectTo = safeRedirect(formData.get("redirectTo"), "/");
 
@@ -45,7 +54,7 @@ export const action: ActionFunction = async ({ request }) => {
     );
   }
 
-  if (password.length < 8) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
     return json<ActionData>(
       { errors: { password: "Password is too short" } },
       { status: 400 }
@@ -60,6 +69,17 @@ export const action: ActionFunction = async ({ request }) => {
     );
   }
 
+  const limit = joinIpLimiter.consume(getClientIp(request));
+  if (!limit.allowed) {
+    return json<ActionData>(
+      { errors: { email: TOO_MANY_ATTEMPTS } },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
+  }
+
   const user = await createUser(email, password);
 
   return createUserSession({
@@ -70,9 +90,15 @@ export const action: ActionFunction = async ({ request }) => {
   });
 };
 
+// Without this, a 429 to a plain (no JavaScript) form post loses Retry-After.
+export const headers: HeadersFunction = ({ actionHeaders }) => {
+  const retryAfter = actionHeaders.get("Retry-After");
+  return retryAfter ? { "Retry-After": retryAfter } : new Headers();
+};
+
 export const meta: MetaFunction = () => {
   return {
-    title: "Sign Up",
+    title: "Sign up | Kitten Critic",
   };
 };
 
@@ -92,8 +118,17 @@ export default function Join() {
   }, [actionData]);
 
   return (
-    <div className="flex min-h-full flex-col justify-center">
+    <main className="flex min-h-full flex-col justify-center">
       <div className="mx-auto w-full max-w-md px-8">
+        <Link
+          to="/"
+          className="rounded text-sm text-blue-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+        >
+          Kitten Critic
+        </Link>
+        <h1 className="mt-2 mb-6 text-2xl font-bold text-gray-900">
+          Create your account
+        </h1>
         <Form method="post" className="space-y-6">
           <div>
             <label
@@ -112,11 +147,17 @@ export default function Join() {
                 type="email"
                 autoComplete="email"
                 aria-invalid={actionData?.errors?.email ? true : undefined}
-                aria-describedby="email-error"
-                className="w-full rounded border border-gray-500 px-2 py-1 text-lg"
+                aria-describedby={
+                  actionData?.errors?.email ? "email-error" : undefined
+                }
+                className="w-full rounded border border-gray-500 px-2 py-1 text-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
               {actionData?.errors?.email && (
-                <div className="pt-1 text-red-700" id="email-error">
+                <div
+                  className="pt-1 text-red-700"
+                  id="email-error"
+                  role="alert"
+                >
                   {actionData.errors.email}
                 </div>
               )}
@@ -134,15 +175,28 @@ export default function Join() {
               <input
                 id="password"
                 ref={passwordRef}
+                required
+                minLength={MIN_PASSWORD_LENGTH}
                 name="password"
                 type="password"
                 autoComplete="new-password"
                 aria-invalid={actionData?.errors?.password ? true : undefined}
-                aria-describedby="password-error"
-                className="w-full rounded border border-gray-500 px-2 py-1 text-lg"
+                aria-describedby={
+                  actionData?.errors?.password
+                    ? "password-error password-hint"
+                    : "password-hint"
+                }
+                className="w-full rounded border border-gray-500 px-2 py-1 text-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
               />
+              <div className="pt-1 text-sm text-gray-600" id="password-hint">
+                At least {MIN_PASSWORD_LENGTH} characters
+              </div>
               {actionData?.errors?.password && (
-                <div className="pt-1 text-red-700" id="password-error">
+                <div
+                  className="pt-1 text-red-700"
+                  id="password-error"
+                  role="alert"
+                >
                   {actionData.errors.password}
                 </div>
               )}
@@ -152,7 +206,7 @@ export default function Join() {
           <input type="hidden" name="redirectTo" value={redirectTo} />
           <button
             type="submit"
-            className="w-full rounded bg-blue-500  py-2 px-4 text-white hover:bg-blue-600 focus:bg-blue-400"
+            className="w-full rounded bg-blue-600 py-2 px-4 text-white hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
             Create Account
           </button>
@@ -160,7 +214,7 @@ export default function Join() {
             <div className="text-center text-sm text-gray-500">
               Already have an account?{" "}
               <Link
-                className="text-blue-500 underline"
+                className="rounded text-blue-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                 to={{
                   pathname: "/login",
                   search: searchParams.toString(),
@@ -172,6 +226,6 @@ export default function Join() {
           </div>
         </Form>
       </div>
-    </div>
+    </main>
   );
 }
