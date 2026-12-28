@@ -84,13 +84,24 @@ export function createRateLimiter({
   };
 }
 
+export const UNKNOWN_IP = "unknown";
+
 /** Fly's proxy sets Fly-Client-IP, so unlike the fallback it can't be spoofed. */
 export function getClientIp(request: Request): string {
   return (
     request.headers.get("Fly-Client-IP")?.trim() ||
     request.headers.get("X-Forwarded-For")?.split(",")[0].trim() ||
-    "unknown"
+    UNKNOWN_IP
   );
+}
+
+/**
+ * Per-IP limits only make sense when we can tell clients apart. Without a
+ * proxy header every visitor would share one bucket and a handful of sign-ups
+ * would lock everybody out, so those limits are skipped instead.
+ */
+export function canLimitByIp(ip: string) {
+  return ip !== UNKNOWN_IP;
 }
 
 export const loginAccountLimiter = createRateLimiter({

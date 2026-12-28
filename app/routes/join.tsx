@@ -12,6 +12,7 @@ import { getUserId, createUserSession } from "~/session.server";
 
 import { createUser, getUserByEmail } from "~/models/user.server";
 import {
+  canLimitByIp,
   getClientIp,
   joinIpLimiter,
   TOO_MANY_ATTEMPTS,
@@ -69,7 +70,10 @@ export const action: ActionFunction = async ({ request }) => {
     );
   }
 
-  const limit = joinIpLimiter.consume(getClientIp(request));
+  const ip = getClientIp(request);
+  const limit = canLimitByIp(ip)
+    ? joinIpLimiter.consume(ip)
+    : ({ allowed: true } as const);
   if (!limit.allowed) {
     return json<ActionData>(
       { errors: { email: TOO_MANY_ATTEMPTS } },

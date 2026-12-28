@@ -11,6 +11,7 @@ import * as React from "react";
 import { createUserSession, getUserId } from "~/session.server";
 import { verifyLogin } from "~/models/user.server";
 import {
+  canLimitByIp,
   getClientIp,
   loginAccountLimiter,
   loginIpLimiter,
@@ -56,10 +57,13 @@ export const action: ActionFunction = async ({ request }) => {
   // can't slip past the limit, then take it back if the login succeeds.
   const ip = getClientIp(request);
   const accountKey = `${ip} ${email.slice(0, 254)}`;
-  let limit = loginIpLimiter.consume(ip);
+  const limitByIp = canLimitByIp(ip);
+  let limit = limitByIp
+    ? loginIpLimiter.consume(ip)
+    : ({ allowed: true } as const);
   if (limit.allowed) {
     limit = loginAccountLimiter.consume(accountKey);
-    if (!limit.allowed) loginIpLimiter.refund(ip);
+    if (!limit.allowed && limitByIp) loginIpLimiter.refund(ip);
   }
   if (!limit.allowed) {
     return json<ActionData>(
@@ -80,7 +84,7 @@ export const action: ActionFunction = async ({ request }) => {
     );
   }
 
-  loginIpLimiter.refund(ip);
+  if (limitByIp) loginIpLimiter.refund(ip);
   loginAccountLimiter.refund(accountKey);
 
   return createUserSession({
