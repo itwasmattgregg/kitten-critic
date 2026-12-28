@@ -99,11 +99,11 @@ jobs:
       - name: ⚙️ Build
         run: npm run build
 
+      # Same command as `npm run test:e2e:run`, minus the rebuild. The old
+      # cypress-io/github-action@v3 can no longer reach the server it starts
+      # on current runners.
       - name: 🌳 Cypress run
-        uses: cypress-io/github-action@v3
-        with:
-          start: npm run start:mocks
-          wait-on: "http://localhost:8811"
+        run: npx start-server-and-test start:mocks http://localhost:8811 "cypress run"
         env:
           PORT: "8811"
 
