@@ -5,6 +5,9 @@ import type { User } from "~/models/user.server";
 
 const DEFAULT_REDIRECT = "/";
 
+// Never requested, only used to resolve relative paths in safeRedirect.
+const REDIRECT_BASE = "http://redirect.invalid";
+
 /**
  * This should be used any time the redirect path is user-provided
  * (Like the query string on our login/signup pages). This avoids
@@ -20,11 +23,26 @@ export function safeRedirect(
     return defaultRedirect;
   }
 
-  if (!to.startsWith("/") || to.startsWith("//")) {
+  if (!to.startsWith("/")) {
     return defaultRedirect;
   }
 
-  return to;
+  // Resolve the path the way a browser would (it treats "\" as "/" and drops
+  // tabs and newlines), then make sure we'd still be on the same origin.
+  let url: URL;
+  try {
+    url = new URL(to, REDIRECT_BASE);
+  } catch {
+    return defaultRedirect;
+  }
+
+  // "/..//evil.com" stays on this origin when resolved, but leaves the path
+  // "//evil.com", which would go off-site if it were ever resolved again.
+  if (url.origin !== REDIRECT_BASE || url.pathname.startsWith("//")) {
+    return defaultRedirect;
+  }
+
+  return url.pathname + url.search + url.hash;
 }
 
 /**
