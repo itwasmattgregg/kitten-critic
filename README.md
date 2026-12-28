@@ -1,15 +1,19 @@
-# Remix Indie Stack
+# Kitten Critic
 
-![The Remix Indie Stack](https://repository-images.githubusercontent.com/465928257/a241fa49-bd4d-485a-a2a5-5cb8e4ee0abf)
+Hot or not, for kittens. Sign up, vote kittens up or down one at a time, and see which ones come out on top.
 
-Learn more about [Remix Stacks](https://remix.run/stacks).
+## Features
 
-```
-npx create-remix --template remix-run/indie-stack
-```
+- `/`: the public landing page.
+- `/join` and `/login`: sign up or log in with an email and password.
+- `/kittens`: vote on one kitten at a time, by dragging the card left or right or by using the buttons. The images and videos come from the past week of Imgur's r/kittens gallery and are fetched on the server. Requires login.
+- `/leaderboard`: the 50 most-upvoted kittens. Requires login.
+- `/logout`: logs you out (POST only).
+- `/healthcheck`: used by Fly to check that the app is up.
 
 ## What's in the stack
 
+- [Remix](https://remix.run) and [React](https://reactjs.org)
 - [Fly app deployment](https://fly.io) with [Docker](https://www.docker.com/)
 - Production-ready [SQLite Database](https://sqlite.org)
 - Healthcheck endpoint for [Fly backups region fallbacks](https://fly.io/docs/reference/configuration/#services-http_checks)
@@ -24,46 +28,61 @@ npx create-remix --template remix-run/indie-stack
 - Linting with [ESLint](https://eslint.org)
 - Static Types with [TypeScript](https://typescriptlang.org)
 
-Not a fan of bits of the stack? Fork it, change it, and use `npx create-remix --template your/repo`! Make it your own.
-
-## Quickstart
-
-Click this button to create a [Gitpod](https://gitpod.io) workspace with the project set up and Fly pre-installed
-
-[![Gitpod Ready-to-Code](https://img.shields.io/badge/Gitpod-Ready--to--Code-blue?logo=gitpod)](https://gitpod.io/from-referrer/)
+This project was bootstrapped from the [Remix Indie Stack](https://github.com/remix-run/indie-stack).
 
 ## Development
 
-- Initial setup: _If you just generated this project, this step has been done for you._
+- Create your `.env` file:
+
+  ```sh
+  cp .env.example .env
+  ```
+
+- Install dependencies:
+
+  ```sh
+  npm install
+  ```
+
+- Set up and seed the database:
 
   ```sh
   npm run setup
   ```
 
-- Start dev server:
+- Start the dev server:
 
   ```sh
   npm run dev
   ```
 
-This starts your app in development mode, rebuilding assets on file changes.
+This starts the app in development mode at <http://localhost:3000>, rebuilding assets on file changes.
 
-The database seed script creates a new user with some data you can use to get started:
+The database seed script creates a user you can log in with:
 
 - Email: `rachel@remix.run`
 - Password: `racheliscool`
 
-### Relevant code:
+### Environment variables
 
-This is a pretty simple note-taking app, but it's a good example of how you can build a full stack app with Prisma and Remix. The main functionality is creating users, logging in and out, and creating and deleting notes.
+| Variable          | Required | Description                                                                                                                             |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`    | Yes      | Location of the SQLite database. The `Dockerfile` sets this for deployed apps.                                                          |
+| `SESSION_SECRET`  | Yes      | Secret used to sign session cookies.                                                                                                    |
+| `IMGUR_CLIENT_ID` | No       | Imgur API client ID, used on the server to fetch kittens. Falls back to a built-in default when unset; setting your own is recommended. |
 
-- creating users, and logging in and out [./app/models/user.server.ts](./app/models/user.server.ts)
+### Relevant code
+
+- creating users, and verifying logins [./app/models/user.server.ts](./app/models/user.server.ts)
+- saving votes, and querying the leaderboard [./app/models/vote.server.ts](./app/models/vote.server.ts)
 - user sessions, and verifying them [./app/session.server.ts](./app/session.server.ts)
-- creating, and deleting notes [./app/models/note.server.ts](./app/models/note.server.ts)
+- the voting page [./app/routes/kittens.tsx](./app/routes/kittens.tsx)
+- the leaderboard page [./app/routes/leaderboard.tsx](./app/routes/leaderboard.tsx)
+- the database schema [./prisma/schema.prisma](./prisma/schema.prisma)
 
 ## Deployment
 
-This Remix Stack comes with two GitHub Actions that handle automatically deploying your app to production and staging environments.
+The GitHub Actions workflow in [.github/workflows/deploy.yml](./.github/workflows/deploy.yml) automatically deploys the app to production and staging environments.
 
 Prior to your first deployment, you'll need to do a few things:
 
@@ -84,18 +103,6 @@ Prior to your first deployment, you'll need to do a few things:
   fly create kitten-critic-cc68-staging
   ```
 
-  - Initialize Git.
-
-  ```sh
-  git init
-  ```
-
-- Create a new [GitHub Repository](https://repo.new), and then add it as the remote for your project. **Do not push your app yet!**
-
-  ```sh
-  git remote add origin <ORIGIN_URL>
-  ```
-
 - Add a `FLY_API_TOKEN` to your GitHub repo. To do this, go to your user settings on Fly and create a new [token](https://web.fly.io/user/personal_access_tokens/new), then add it to [your repo secrets](https://docs.github.com/en/actions/security-guides/encrypted-secrets) with the name `FLY_API_TOKEN`.
 
 - Add a `SESSION_SECRET` to your fly app secrets, to do this you can run the following commands:
@@ -107,6 +114,13 @@ Prior to your first deployment, you'll need to do a few things:
 
   If you don't have openssl installed, you can also use [1password](https://1password.com/generate-password) to generate a random secret, just replace `$(openssl rand -hex 32)` with the generated secret.
 
+- Optionally (but recommended), set your own Imgur API client ID:
+
+  ```sh
+  fly secrets set IMGUR_CLIENT_ID=<YOUR_CLIENT_ID> --app kitten-critic-cc68
+  fly secrets set IMGUR_CLIENT_ID=<YOUR_CLIENT_ID> --app kitten-critic-cc68-staging
+  ```
+
 - Create a persistent volume for the sqlite database for both your staging and production environments. Run the following:
 
   ```sh
@@ -114,7 +128,7 @@ Prior to your first deployment, you'll need to do a few things:
   fly volumes create data --size 1 --app kitten-critic-cc68-staging
   ```
 
-Now that everything is set up you can commit and push your changes to your repo. Every commit to your `main` branch will trigger a deployment to your production environment, and every commit to your `dev` branch will trigger a deployment to your staging environment.
+Once everything is set up, every commit to the `main` branch will trigger a deployment to the production environment, and every commit to the `dev` branch will trigger a deployment to the staging environment.
 
 ### Connecting to your database
 
@@ -136,7 +150,7 @@ We use Cypress for our End-to-End tests in this project. You'll find those in th
 
 We use [`@testing-library/cypress`](https://testing-library.com/cypress) for selecting elements on the page semantically.
 
-To run these tests in development, run `npm run test:e2e:dev` which will start the dev server for the app as well as the Cypress client. Make sure the database is running in docker as described above.
+To run these tests in development, run `npm run test:e2e:dev` which will start the dev server for the app as well as the Cypress client.
 
 We have a utility for testing authenticated features without having to go through the login flow:
 
