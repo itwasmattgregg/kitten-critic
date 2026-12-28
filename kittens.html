@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- include: head -->
+    <title>Vote | Kitten Critic</title>
+    <meta
+      name="description"
+      content="One kitten at a time. Drag right for yes, left for no."
+    />
+    <link rel="preconnect" href="https://i.imgur.com" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body class="kc kc-page">
+    <!-- include: masthead current=kittens -->
+
+    <main id="main" class="kc-bench kc-wrap">
+      <h1 class="sr-only">Rate this kitten</h1>
+
+      <div class="kc-deck kc-bench-deck" data-bench>
+        <p class="kc-deck-tag kc-label">
+          <span>On the docket</span>
+          <span data-progress></span>
+        </p>
+
+        <div class="kc-stack" data-stack>
+          <div class="kc-done" data-done hidden>
+            <p class="kc-display">Docket cleared.</p>
+            <p data-done-text></p>
+            <a class="kc-btn kc-btn-solid" href="/leaderboard"
+              >See the leaderboard</a
+            >
+            <button type="button" class="kc-btn kc-btn-ghost" data-again>
+              Judge them all again
+            </button>
+          </div>
+          <noscript>
+            <div class="kc-done">
+              <p class="kc-display">One thing first.</p>
+              <p>Judging kittens needs JavaScript. Please turn it on.</p>
+            </div>
+          </noscript>
+        </div>
+
+        <div class="kc-deck-controls" data-controls>
+          <button
+            type="button"
+            class="kc-verdict-btn kc-verdict-no"
+            data-vote="no"
+            aria-label="Vote no"
+            disabled
+          >
+            No
+          </button>
+          <p class="kc-tally kc-label" data-tally></p>
+          <button
+            type="button"
+            class="kc-verdict-btn kc-verdict-yes"
+            data-vote="yes"
+            aria-label="Vote yes"
+            disabled
+          >
+            Yes
+          </button>
+        </div>
+
+        <div class="kc-bench-status" role="status" aria-live="polite">
+          <p data-status></p>
+        </div>
+        <p class="kc-hint">
+          Drag the card or use the buttons<span class="kc-hint-keys"
+            >, or press <kbd>&larr;</kbd> <kbd>&rarr;</kbd></span
+          >.
+        </p>
+      </div>
+    </main>
+
+    <!-- include: footer -->
+    <script type="module" src="/src/vote.ts"></script>
+  </body>
+</html>

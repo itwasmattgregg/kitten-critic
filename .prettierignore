@@ -1,7 +1,8 @@
 node_modules
-
-/build
-/public/build
-.env
-
-/app/styles/tailwind.css
+/dist
+/.wrangler
+/worker/worker-configuration.d.ts
+/data/kittens.json
+package-lock.json
+/test-results
+/playwright-report

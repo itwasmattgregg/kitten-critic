@@ -1,190 +1,105 @@
 # Kitten Critic
 
-Hot or not, for kittens. Sign up, vote kittens up or down one at a time, and see which ones come out on top.
+Hot or not, for kittens. One kitten at a time: drag right for yes, left for no, and see which ones make the leaderboard. No accounts.
 
-## Features
+## How it works
 
-- `/`: the public landing page.
-- `/join` and `/login`: sign up or log in with an email and password.
-- `/kittens`: vote on one kitten at a time, by dragging the card left or right or by using the buttons. The images and videos come from the past week of Imgur's r/kittens gallery and are fetched on the server. Requires login.
-- `/leaderboard`: the 50 most-upvoted kittens. Requires login.
-- `/logout`: logs you out (POST only).
-- `/healthcheck`: used by Fly to check that the app is up.
+- **Three static pages**, built with [Vite](https://vite.dev) from plain HTML, CSS and TypeScript. There is no framework and no runtime dependency.
+  - `/` is the landing page, with a practice round that records nothing.
+  - `/kittens` is the voting screen: drag the card, use the buttons, or press the arrow keys.
+  - `/leaderboard` shows the fifty kittens with the most yes votes.
+- **A small [Cloudflare Worker](https://developers.cloudflare.com/workers/)** answers two API routes and serves the static files:
+  - `POST /api/vote` with `{ "id": "<kitten id>", "up": true }` adds a vote and returns the kitten's totals.
+  - `GET /api/leaderboard` returns the top fifty.
+- **Vote counts live in [Cloudflare D1](https://developers.cloudflare.com/d1/)**, one row per kitten. The table is created automatically the first time it is needed, so there are no migrations to run.
+- **Which kittens you have already judged is remembered in your browser** (`localStorage`). The server stores no cookies and nothing about visitors.
+- **The kittens are a snapshot** of Imgur's r/kittens gallery, in [`data/kittens.json`](./data/kittens.json). Photos and videos are loaded straight from Imgur. The site does not call the Imgur API when people visit.
 
-## What's in the stack
+### Keeping votes honest
 
-- [Remix](https://remix.run) and [React](https://reactjs.org)
-- [Fly app deployment](https://fly.io) with [Docker](https://www.docker.com/)
-- Production-ready [SQLite Database](https://sqlite.org)
-- Healthcheck endpoint for [Fly backups region fallbacks](https://fly.io/docs/reference/configuration/#services-http_checks)
-- [GitHub Actions](https://github.com/features/actions) for deploy on merge to production and staging environments
-- Email/Password Authentication with [cookie-based sessions](https://remix.run/docs/en/v1/api/remix#createcookiesessionstorage)
-- Database ORM with [Prisma](https://prisma.io)
-- Styling with [Tailwind](https://tailwindcss.com/)
-- End-to-end testing with [Cypress](https://cypress.io)
-- Local third party request mocking with [MSW](https://mswjs.io)
-- Unit testing with [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com)
-- Code formatting with [Prettier](https://prettier.io)
-- Linting with [ESLint](https://eslint.org)
-- Static Types with [TypeScript](https://typescriptlang.org)
+There are no accounts, so the aim is to stop casual abuse, not to be tamper-proof:
 
-This project was bootstrapped from the [Remix Indie Stack](https://github.com/remix-run/indie-stack).
+- Votes are only accepted for kittens in the snapshot, so nothing a visitor sends decides what the leaderboard displays.
+- Votes must come from the site's own pages (same-origin JSON requests).
+- Each address is limited to 120 votes a minute (`ratelimits` in [`wrangler.jsonc`](./wrangler.jsonc)).
+- A browser only shows each kitten once, but someone determined can still vote more than once for the same kitten.
 
 ## Development
 
-- Create your `.env` file:
+You need Node 22 or newer.
 
-  ```sh
-  cp .env.example .env
-  ```
+```sh
+npm install
+```
 
-- Install dependencies:
+```sh
+npm run dev
+```
 
-  ```sh
-  npm install
-  ```
+This builds the site, rebuilds it when files change, and runs the Worker at <http://localhost:8787> with a local D1 database (kept in `.wrangler/`). Reload the page to see changes.
 
-- Set up and seed the database:
+| Command             | What it does                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `npm run dev`       | Local site and Worker, rebuilding on change                                                                 |
+| `npm run build`     | Build the static site into `dist/`                                                                          |
+| `npm test`          | Unit tests ([Vitest](https://vitest.dev))                                                                   |
+| `npm run test:e2e`  | Browser tests ([Playwright](https://playwright.dev)) against the real Worker and a throwaway local database |
+| `npm run typecheck` | TypeScript                                                                                                  |
+| `npm run lint`      | ESLint                                                                                                      |
+| `npm run format`    | Prettier                                                                                                    |
+| `npm run validate`  | All of the checks above                                                                                     |
 
-  ```sh
-  npm run setup
-  ```
+The first time you run the browser tests, install the browser with `npx playwright install chromium`.
 
-- Start the dev server:
+### Where things are
 
-  ```sh
-  npm run dev
-  ```
+- pages: [`index.html`](./index.html), [`kittens.html`](./kittens.html), [`leaderboard.html`](./leaderboard.html), [`404.html`](./404.html), with the shared head, masthead and footer in [`src/partials/`](./src/partials)
+- all styles: [`src/site.css`](./src/site.css)
+- voting screen: [`src/vote.ts`](./src/vote.ts), card dragging in [`src/swipe.ts`](./src/swipe.ts), what the browser remembers in [`src/ballots.ts`](./src/ballots.ts)
+- leaderboard page: [`src/leaderboard.ts`](./src/leaderboard.ts)
+- API rules: [`worker/api.ts`](./worker/api.ts); D1 queries: [`worker/store.ts`](./worker/store.ts); Worker entry: [`worker/index.ts`](./worker/index.ts)
+- security headers and old-URL redirects: [`public/_headers`](./public/_headers), [`public/_redirects`](./public/_redirects)
 
-This starts the app in development mode at <http://localhost:3000>, rebuilding assets on file changes.
+### Refreshing the kittens
 
-The database seed script creates a user you can log in with:
+The Imgur feed behind the snapshot stopped growing in 2025. If it ever changes, regenerate the list with your own [Imgur API client ID](https://api.imgur.com/oauth2/addclient) and commit the result:
 
-- Email: `rachel@remix.run`
-- Password: `racheliscool`
+```sh
+IMGUR_CLIENT_ID=<your client id> npm run refresh-kittens
+```
 
-### Environment variables
-
-| Variable          | Required | Description                                                                                                                             |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`    | Yes      | Location of the SQLite database. The `Dockerfile` sets this for deployed apps.                                                          |
-| `SESSION_SECRET`  | Yes      | Secret used to sign session cookies.                                                                                                    |
-| `IMGUR_CLIENT_ID` | No       | Imgur API client ID, used on the server to fetch kittens. Falls back to a built-in default when unset; setting your own is recommended. |
-
-### Relevant code
-
-- creating users, and verifying logins [./app/models/user.server.ts](./app/models/user.server.ts)
-- saving votes, and querying the leaderboard [./app/models/vote.server.ts](./app/models/vote.server.ts)
-- user sessions, and verifying them [./app/session.server.ts](./app/session.server.ts)
-- the voting page [./app/routes/kittens.tsx](./app/routes/kittens.tsx)
-- the leaderboard page [./app/routes/leaderboard.tsx](./app/routes/leaderboard.tsx)
-- fetching and filtering kittens from Imgur [./app/imgur.server.ts](./app/imgur.server.ts)
-- which URLs may be stored and shown, and image/video detection [./app/media.ts](./app/media.ts)
-- login and sign-up rate limits [./app/rate-limit.server.ts](./app/rate-limit.server.ts)
-- response security headers [./app/entry.server.tsx](./app/entry.server.tsx)
-- the database schema [./prisma/schema.prisma](./prisma/schema.prisma)
+The script leaves out albums, anything Imgur marks as NSFW, and videos over 8 MB.
 
 ## Deployment
 
-The GitHub Actions workflow in [.github/workflows/deploy.yml](./.github/workflows/deploy.yml) automatically deploys the app to production and staging environments.
+The site runs on Cloudflare's free plan.
 
-Prior to your first deployment, you'll need to do a few things:
+### First deploy
 
-- [Install Fly](https://fly.io/docs/getting-started/installing-flyctl/)
+Do the first deploy from your own machine. It opens a browser to log in to Cloudflare, creates the D1 database, and writes the database's id into `wrangler.jsonc`.
 
-- Sign up and log in to Fly
-
-  ```sh
-  fly auth signup
-  ```
-
-  > **Note:** If you have more than one Fly account, ensure that you are signed into the same account in the Fly CLI as you are in the browser. In your terminal, run `fly auth whoami` and ensure the email matches the Fly account signed into the browser.
-
-- Create two apps on Fly, one for staging and one for production:
-
-  ```sh
-  fly create kitten-critic-cc68
-  fly create kitten-critic-cc68-staging
-  ```
-
-- Add a `FLY_API_TOKEN` to your GitHub repo. To do this, go to your user settings on Fly and create a new [token](https://web.fly.io/user/personal_access_tokens/new), then add it to [your repo secrets](https://docs.github.com/en/actions/security-guides/encrypted-secrets) with the name `FLY_API_TOKEN`.
-
-- Add a `SESSION_SECRET` to your fly app secrets, to do this you can run the following commands:
-
-  ```sh
-  fly secrets set SESSION_SECRET=$(openssl rand -hex 32) --app kitten-critic-cc68
-  fly secrets set SESSION_SECRET=$(openssl rand -hex 32) --app kitten-critic-cc68-staging
-  ```
-
-  If you don't have openssl installed, you can also use [1password](https://1password.com/generate-password) to generate a random secret, just replace `$(openssl rand -hex 32)` with the generated secret.
-
-- Optionally (but recommended), set your own Imgur API client ID:
-
-  ```sh
-  fly secrets set IMGUR_CLIENT_ID=<YOUR_CLIENT_ID> --app kitten-critic-cc68
-  fly secrets set IMGUR_CLIENT_ID=<YOUR_CLIENT_ID> --app kitten-critic-cc68-staging
-  ```
-
-- Create a persistent volume for the sqlite database for both your staging and production environments. Run the following:
-
-  ```sh
-  fly volumes create data --size 1 --app kitten-critic-cc68
-  fly volumes create data --size 1 --app kitten-critic-cc68-staging
-  ```
-
-Once everything is set up, every commit to the `main` branch will trigger a deployment to the production environment, and every commit to the `dev` branch will trigger a deployment to the staging environment.
-
-### Connecting to your database
-
-The sqlite database lives at `/data/sqlite.db` in your deployed application. You can connect to the live database by running `fly ssh console -C database-cli`.
-
-### Getting Help with Deployment
-
-If you run into any issues deploying to Fly, make sure you've followed all of the steps above and if you have, then post as many details about your deployment (including your app name) to [the Fly support community](https://community.fly.io). They're normally pretty responsive over there and hopefully can help resolve any of your deployment issues and questions.
-
-## GitHub Actions
-
-We use GitHub Actions for continuous integration and deployment. Anything that gets into the `main` branch will be deployed to production after running tests/build/etc. Anything in the `dev` branch will be deployed to staging.
-
-## Testing
-
-### Cypress
-
-We use Cypress for our End-to-End tests in this project. You'll find those in the `cypress` directory. As you make changes, add to an existing file or create a new file in the `cypress/e2e` directory to test your changes.
-
-We use [`@testing-library/cypress`](https://testing-library.com/cypress) for selecting elements on the page semantically.
-
-To run these tests in development, run `npm run test:e2e:dev` which will start the dev server for the app as well as the Cypress client.
-
-We have a utility for testing authenticated features without having to go through the login flow:
-
-```ts
-cy.login();
-// you are now logged in as a new user
+```sh
+npm run deploy
 ```
 
-We also have a utility to auto-delete the user at the end of your test. Just make sure to add this in each test file:
+Then commit the changed `wrangler.jsonc`, so later deploys use the same database.
 
-```ts
-afterEach(() => {
-  cy.cleanupUser();
-});
-```
+The site is now live at the `workers.dev` address Wrangler prints. To use your own domain, add it under the Worker's **Settings > Domains & Routes** in the Cloudflare dashboard.
 
-That way, we can keep your local db clean and keep your tests isolated from one another.
+### Later deploys
 
-### Vitest
+Either run `npm run deploy` again, or let it happen on every push to `main` in one of two ways:
 
-For lower level tests of utilities and individual components, we use `vitest`. We have DOM-specific assertion helpers via [`@testing-library/jest-dom`](https://testing-library.com/jest-dom).
+- **GitHub Actions** (already set up in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)): add two repository secrets, `CLOUDFLARE_API_TOKEN` (create one with the "Edit Cloudflare Workers" template and add D1 edit permission) and `CLOUDFLARE_ACCOUNT_ID`. Without them the deploy job does nothing.
+- **Workers Builds**: connect this repository under the Worker's **Settings > Builds** in the Cloudflare dashboard, with `npm run build` as the build command.
 
-### Type Checking
+Use one or the other, not both.
 
-This project uses TypeScript. It's recommended to get TypeScript set up for your editor to get a really great in-editor experience with type checking and auto-complete. To run type checking across the whole project, run `npm run typecheck`.
+### Free plan limits worth knowing
 
-### Linting
+- Workers: 100,000 requests a day. Page views of the static files don't count towards that; votes and leaderboard loads do.
+- D1: 100,000 rows written a day, which is 100,000 votes.
 
-This project uses ESLint for linting. That is configured in `.eslintrc.js`.
+## Credits
 
-### Formatting
-
-We use [Prettier](https://prettier.io/) for auto-formatting in this project. It's recommended to install an editor plugin (like the [VSCode Prettier plugin](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)) to get auto-formatting on save. There's also a `npm run format` script you can run to format all files in the project.
+Typeface: [Fraunces](https://github.com/undercasetype/Fraunces), under the SIL Open Font License ([`public/fonts/OFL.txt`](./public/fonts/OFL.txt)). Kittens courtesy of the people who posted them to r/kittens on Imgur.

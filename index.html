@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- include: head -->
+    <title>Kitten Critic</title>
+    <meta
+      name="description"
+      content="Hot or not for photos of kittens. One kitten at a time: drag right for yes, left for no, and see which ones make the leaderboard. No account needed."
+    />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body class="kc">
+    <!-- include: masthead -->
+
+    <main id="main">
+      <div class="kc-wrap">
+        <p class="kc-dateline kc-label">
+          <span>Est. 2022</span>
+          <span>Kittens reviewed without fear or favour</span>
+        </p>
+      </div>
+
+      <section class="kc-hero kc-wrap">
+        <div>
+          <p class="kc-kicker kc-label">Hot or not, for kittens</p>
+          <h1 class="kc-h1 kc-display">
+            <span class="sr-only">Kitten Critic: </span>
+            <span class="kc-line">Somebody</span>
+            <span class="kc-line">has to <em>judge</em></span>
+            <span class="kc-line">the kittens.</span>
+          </h1>
+          <p class="kc-lede">
+            Kitten Critic shows you one kitten at a time and asks a single
+            question. <strong>Yes, or no?</strong> Drag the photo right if
+            it&rsquo;s a yes and left if it isn&rsquo;t. That is the entire job,
+            and you are already qualified. No account, no sign-up.
+          </p>
+          <div class="kc-cta-row">
+            <a href="/kittens" class="kc-btn kc-btn-solid">
+              Vote on kittens
+              <span class="kc-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <a href="/leaderboard" class="kc-btn kc-btn-ghost"
+              >See the leaderboard</a
+            >
+          </div>
+        </div>
+
+        <div class="kc-deck" data-practice-deck>
+          <p class="kc-deck-tag kc-label">
+            <span>Practice round</span>
+            <span aria-hidden="true" data-count>1 / 3</span>
+          </p>
+
+          <div class="kc-stack">
+            <div class="kc-done" data-done hidden>
+              <p class="kc-display">Docket cleared.</p>
+              <p>
+                <span data-result></span> The real kittens are inside, and there
+                are rather more of them.
+              </p>
+              <button type="button" class="kc-btn kc-btn-ghost" data-again>
+                Deal again
+              </button>
+            </div>
+
+            <figure class="kc-card" data-pos="0" data-letter="A">
+              <picture>
+                <source
+                  type="image/webp"
+                  srcset="
+                    /images/landing/kitten-b-320.webp 320w,
+                    /images/landing/kitten-b-600.webp 600w
+                  "
+                  sizes="(min-width: 64rem) 364px, min(86vw, 316px)"
+                />
+                <img
+                  src="/images/landing/kitten-b-600.jpg"
+                  srcset="
+                    /images/landing/kitten-b-320.jpg 320w,
+                    /images/landing/kitten-b-600.jpg 600w
+                  "
+                  sizes="(min-width: 64rem) 364px, min(86vw, 316px)"
+                  width="600"
+                  height="750"
+                  alt="A tabby kitten stalking through grass, staring straight at the camera"
+                  draggable="false"
+                  decoding="async"
+                />
+              </picture>
+              <figcaption>
+                <span class="kc-label">Exhibit A</span>
+                <span>Maintains eye contact. Unnerving.</span>
+              </figcaption>
+              <span class="kc-stamp kc-stamp-yes" aria-hidden="true">Yes</span>
+              <span class="kc-stamp kc-stamp-no" aria-hidden="true">No</span>
+            </figure>
+
+            <figure
+              class="kc-card"
+              data-pos="1"
+              data-letter="B"
+              aria-hidden="true"
+            >
+              <picture>
+                <source
+                  type="image/webp"
+                  srcset="
+                    /images/landing/kitten-a-320.webp 320w,
+                    /images/landing/kitten-a-600.webp 600w
+                  "
+                  sizes="(min-width: 64rem) 364px, min(86vw, 316px)"
+                />
+                <img
+                  src="/images/landing/kitten-a-600.jpg"
+                  srcset="
+                    /images/landing/kitten-a-320.jpg 320w,
+                    /images/landing/kitten-a-600.jpg 600w
+                  "
+                  sizes="(min-width: 64rem) 364px, min(86vw, 316px)"
+                  width="600"
+                  height="750"
+                  alt="A fluffy tabby kitten walking through grass, looking off to one side"
+                  draggable="false"
+                  decoding="async"
+                />
+              </picture>
+              <figcaption>
+                <span class="kc-label">Exhibit B</span>
+                <span>Pretends not to have seen you.</span>
+              </figcaption>
+              <span class="kc-stamp kc-stamp-yes" aria-hidden="true">Yes</span>
+              <span class="kc-stamp kc-stamp-no" aria-hidden="true">No</span>
+            </figure>
+
+            <figure
+              class="kc-card"
+              data-pos="2"
+              data-letter="C"
+              aria-hidden="true"
+            >
+              <picture>
+                <source
+                  type="image/webp"
+                  srcset="
+                    /images/landing/kitten-c-320.webp 320w,
+                    /images/landing/kitten-c-600.webp 600w
+                  "
+                  sizes="(min-width: 64rem) 364px, min(86vw, 316px)"
+                />
+                <img
+                  src="/images/landing/kitten-c-600.jpg"
+                  srcset="
+                    /images/landing/kitten-c-320.jpg 320w,
+                    /images/landing/kitten-c-600.jpg 600w
+                  "
+                  sizes="(min-width: 64rem) 364px, min(86vw, 316px)"
+                  width="600"
+                  height="750"
+                  alt="A tabby kitten crouched low in the grass, nose down"
+                  draggable="false"
+                  decoding="async"
+                />
+              </picture>
+              <figcaption>
+                <span class="kc-label">Exhibit C</span>
+                <span>Low to the ground, high in confidence.</span>
+              </figcaption>
+              <span class="kc-stamp kc-stamp-yes" aria-hidden="true">Yes</span>
+              <span class="kc-stamp kc-stamp-no" aria-hidden="true">No</span>
+            </figure>
+          </div>
+
+          <div class="kc-deck-controls" data-controls>
+            <button
+              type="button"
+              class="kc-verdict-btn kc-verdict-no"
+              aria-label="No to exhibit A"
+            >
+              No
+            </button>
+            <p class="kc-tally kc-label" aria-hidden="true" data-tally>
+              0 yes · 0 no
+            </p>
+            <button
+              type="button"
+              class="kc-verdict-btn kc-verdict-yes"
+              aria-label="Yes to exhibit A"
+            >
+              Yes
+            </button>
+          </div>
+
+          <p class="kc-deck-note">
+            Drag a photo left or right, or use the buttons. This round is just
+            for practice: nothing is recorded.
+          </p>
+          <p class="sr-only" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <div class="kc-ticker" aria-label="Kitten Critic in brief">
+        <div class="kc-ticker-track">
+          <ul>
+            <li>One kitten at a time</li>
+            <li>Yes or no</li>
+            <li>No stars</li>
+            <li>No decimals</li>
+            <li>No comment section</li>
+            <li>No account needed</li>
+            <li>Photos and videos</li>
+            <li>A leaderboard for the top fifty</li>
+          </ul>
+          <ul aria-hidden="true">
+            <li>One kitten at a time</li>
+            <li>Yes or no</li>
+            <li>No stars</li>
+            <li>No decimals</li>
+            <li>No comment section</li>
+            <li>No account needed</li>
+            <li>Photos and videos</li>
+            <li>A leaderboard for the top fifty</li>
+          </ul>
+        </div>
+      </div>
+
+      <section id="method" class="kc-section kc-wrap">
+        <div class="kc-method-head" data-reveal>
+          <div>
+            <p class="kc-label">The method</p>
+            <h2 class="kc-h2 kc-display">Rigorous. <em>Mostly.</em></h2>
+          </div>
+          <p>
+            Three steps, and one of them is looking at a kitten. The whole
+            review process fits on a napkin.
+          </p>
+        </div>
+
+        <ol class="kc-steps">
+          <li class="kc-step" data-reveal>
+            <span class="kc-step-num" aria-hidden="true">1</span>
+            <div>
+              <h3>A kitten appears.</h3>
+              <p>
+                Photos and short videos that people posted to r/kittens on
+                Imgur, several hundred in all, served one at a time so each gets
+                your full attention.
+              </p>
+            </div>
+          </li>
+          <li class="kc-step" data-reveal style="--reveal-delay: 0.08s">
+            <span class="kc-step-num" aria-hidden="true">2</span>
+            <div>
+              <h3>You hand down a verdict.</h3>
+              <p>
+                Drag the card right for yes or left for no, the way you&rsquo;d
+                swipe on a dating app. Prefer to judge at arm&rsquo;s length?
+                There are buttons for that, and arrow keys.
+              </p>
+            </div>
+          </li>
+          <li class="kc-step" data-reveal style="--reveal-delay: 0.16s">
+            <span class="kc-step-num" aria-hidden="true">3</span>
+            <div>
+              <h3>It goes on the record.</h3>
+              <p>
+                Votes from every critic are tallied on a leaderboard of the top
+                fifty kittens. Your browser remembers which ones you&rsquo;ve
+                ruled on, so they don&rsquo;t come back for a retrial.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section id="scale" class="kc-scale kc-on-ink">
+        <div class="kc-section kc-wrap">
+          <div data-reveal>
+            <p class="kc-label kc-eyebrow">The rating scale</p>
+            <h2 class="kc-h2 kc-display" style="margin-top: 0.5rem">
+              Two ratings. <em>That&rsquo;s the scale.</em>
+            </h2>
+            <p class="kc-scale-intro">
+              Other critics hide behind stars and decimal points. Ours commit.
+            </p>
+          </div>
+
+          <div class="kc-verdicts">
+            <div class="kc-verdict" data-reveal>
+              <p class="kc-verdict-word kc-verdict-word-yes">Yes.</p>
+              <p class="kc-verdict-desc">
+                Drag right, or press Yes. Reserved for kittens of distinction,
+                which in practice is quite a lot of them.
+              </p>
+            </div>
+            <div class="kc-verdict" data-reveal style="--reveal-delay: 0.1s">
+              <p class="kc-verdict-word kc-verdict-word-no">No.</p>
+              <p class="kc-verdict-desc">
+                Drag left, or press No. It&rsquo;s nothing personal, and the
+                kitten will never find out.
+              </p>
+            </div>
+          </div>
+
+          <ul class="kc-absent kc-label" aria-label="Not on the scale">
+            <li>Stars</li>
+            <li>Scores out of ten</li>
+            <li>Maybe</li>
+            <li>It depends</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="kc-close" aria-labelledby="close-heading">
+        <img
+          class="kc-close-cat"
+          src="/images/cat-320.png"
+          alt=""
+          width="320"
+          height="320"
+          loading="lazy"
+        />
+        <div class="kc-close-inner kc-wrap" data-reveal>
+          <h2 id="close-heading" class="kc-display">
+            The kittens<br />are <em>waiting.</em>
+          </h2>
+          <div class="kc-close-side">
+            <p>
+              There are hundreds of them and somebody has to get through the
+              pile.
+            </p>
+            <a href="/kittens" class="kc-btn kc-btn-on-marker">
+              Start judging
+              <span class="kc-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- include: footer -->
+    <script type="module" src="/src/landing.ts"></script>
+  </body>
+</html>
