@@ -27,5 +27,7 @@
       "simple": { "limit": 120, "period": 60 },
     },
   ],
+  // Refresh the kittens fetched from Unsplash and Pexels four times a day.
+  "triggers": { "crons": ["17 */6 * * *"] },
   "observability": { "enabled": true },
 }

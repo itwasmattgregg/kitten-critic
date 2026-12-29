@@ -8,9 +8,15 @@ const photo = readFileSync(
 
 /** Serve a local photo for every Imgur request, so tests don't need Imgur. */
 async function stubImgur(page: Page) {
-  await page.route("https://i.imgur.com/**", (route) =>
-    route.fulfill({ body: photo, contentType: "image/jpeg" }),
-  );
+  for (const host of [
+    "i.imgur.com",
+    "images.unsplash.com",
+    "images.pexels.com",
+  ]) {
+    await page.route(`https://${host}/**`, (route) =>
+      route.fulfill({ body: photo, contentType: "image/jpeg" }),
+    );
+  }
 }
 
 function trackErrors(page: Page) {
@@ -108,6 +114,9 @@ test("votes are counted, remembered in the browser and shown on the leaderboard"
 
 test("dragging a card casts a vote", async ({ page }) => {
   await page.goto("/kittens");
+  // Stubbed videos can't play and are dropped from the pile as they fail, so
+  // let the pile settle before picking up the top card.
+  await page.waitForLoadState("networkidle");
   const card = page.locator('.kc-card[data-pos="0"]');
   await expect(card).toBeVisible();
   const box = (await card.boundingBox())!;
@@ -186,4 +195,72 @@ test("no page scrolls sideways", async ({ page }) => {
     );
     expect(overflow, path).toBeLessThanOrEqual(0);
   }
+});
+
+test("kittens from Unsplash and Pexels join the pile, credited to their photographers", async ({
+  page,
+  request,
+}) => {
+  const errors = trackErrors(page);
+
+  // The first request starts a background fetch from the (stand-in) APIs.
+  await expect
+    .poll(
+      async () => {
+        const { kittens } = await (await request.get("/api/kittens")).json();
+        return kittens.map((k: { id: string }) => k.id).sort();
+      },
+      { timeout: 15_000 },
+    )
+    .toEqual(["p_1170986", "u_LBI7cgq3pbM", "u_Tn8DLxwuDMA"]);
+
+  // Vote for one directly, then find it on the leaderboard with its credit.
+  const vote = await request.post("/api/vote", {
+    data: { id: "u_LBI7cgq3pbM", up: true },
+  });
+  expect(vote.status()).toBe(200);
+
+  await page.goto("/leaderboard");
+  const tile = page.locator(".kc-rank", {
+    hasText: "Orange tabby kitten on brown wooden table",
+  });
+  await expect(tile).toBeVisible();
+  await expect(tile.getByRole("link", { name: "Kim Davies" })).toHaveAttribute(
+    "href",
+    "https://unsplash.com/@kimdavies?utm_source=kitten_critic&utm_medium=referral",
+  );
+  await expect(
+    tile.getByRole("link", { name: "Unsplash", exact: true }),
+  ).toHaveAttribute(
+    "href",
+    /^https:\/\/unsplash\.com\/\?utm_source=kitten_critic/,
+  );
+  await expect(tile.locator("img")).toHaveAttribute(
+    "src",
+    /^https:\/\/images\.unsplash\.com\/.*ixid=/,
+  );
+
+  // On the voting screen they are in the pile. With every built-in kitten
+  // already judged, the three fetched ones are all that is left.
+  const builtIn = (
+    await import("../data/kittens.json", { with: { type: "json" } })
+  ).default;
+  await page.evaluate(
+    (ids) => {
+      const votes: Record<string, string> = {};
+      for (const id of ids) votes[id] = "skipped";
+      localStorage.setItem("kc.votes", JSON.stringify(votes));
+    },
+    builtIn.map((k) => k.id),
+  );
+  await page.goto("/kittens");
+  await expect(page.locator("[data-progress]")).toHaveText("3 to go");
+  const credit = page.locator('.kc-card[data-pos="0"] .kc-credit');
+  await expect(credit).toHaveText(/^Photo by .+ on (Unsplash|Pexels)$/);
+  await expect(credit.getByRole("link")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Vote yes" }).click();
+  await expect(page.locator("[data-status]")).toHaveText(/^Yes\. /);
+  await expect(page.locator("[data-progress]")).toHaveText("2 to go");
+  expect(errors).toEqual([]);
 });

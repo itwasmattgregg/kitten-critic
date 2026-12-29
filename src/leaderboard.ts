@@ -1,5 +1,6 @@
 import "./site.css";
-import { label, thumbUrl } from "./kittens";
+import { creditLine } from "./credits";
+import { images, label, pageUrl, SOURCE_NAMES, sourceOf } from "./kittens";
 import type { Kitten } from "./kittens";
 
 type Ranked = Kitten & { up: number; down: number };
@@ -33,35 +34,37 @@ function tile(kitten: Ranked, index: number) {
   item.className = "kc-rank";
   item.style.setProperty("--i", String(index));
 
-  const anchor = document.createElement("a");
-  anchor.href = `https://imgur.com/${kitten.id}`;
-  anchor.rel = "noopener noreferrer";
-  anchor.target = "_blank";
-
   const rank = document.createElement("span");
   rank.className = "kc-rank-num";
   rank.setAttribute("aria-hidden", "true");
   rank.textContent = String(index + 1);
 
-  const photo = document.createElement("div");
-  photo.className = "kc-rank-photo";
+  const card = document.createElement("div");
+  card.className = "kc-rank-card";
+
+  // the photo links to its own page on the site it came from
+  const anchor = document.createElement("a");
+  anchor.className = "kc-rank-photo";
+  anchor.href = pageUrl(kitten);
+  anchor.rel = "noopener noreferrer";
+  anchor.target = "_blank";
   const img = document.createElement("img");
   // the winner's tile is twice the size, so it gets the larger thumbnail
-  const [small, large] =
-    index === 0 ? (["l", "h"] as const) : (["m", "l"] as const);
-  img.src = thumbUrl(kitten.id, small);
-  img.srcset = `${thumbUrl(kitten.id, small)} 1x, ${thumbUrl(kitten.id, large)} 2x`;
-  img.alt = label(kitten);
+  const { small, large } =
+    index === 0 ? images(kitten, "l", "h") : images(kitten, "m", "l");
+  img.src = small;
+  img.srcset = `${small} 1x, ${large} 2x`;
+  img.alt = `Number ${index + 1}: ${label(kitten)} (opens on ${SOURCE_NAMES[sourceOf(kitten)]} in a new tab)`;
   img.width = 4;
   img.height = 5;
   img.decoding = "async";
   if (index > 5) img.loading = "lazy";
-  photo.append(img);
+  anchor.append(img);
   if (kitten.kind === "video") {
     const tag = document.createElement("span");
     tag.className = "kc-rank-tag kc-label";
     tag.textContent = "Video";
-    photo.append(tag);
+    anchor.append(tag);
   }
 
   const caption = document.createElement("div");
@@ -73,16 +76,11 @@ function tile(kitten: Ranked, index: number) {
   yes.textContent = `${kitten.up} yes`;
   votes.append(yes, ` · ${kitten.down} no`);
   caption.append(title, votes);
+  const credit = creditLine(kitten);
+  if (credit) caption.append(credit);
 
-  const hidden = document.createElement("span");
-  hidden.className = "sr-only";
-  hidden.textContent = `Number ${index + 1}: `;
-  const external = document.createElement("span");
-  external.className = "sr-only";
-  external.textContent = " (opens on Imgur in a new tab)";
-
-  anchor.append(hidden, photo, caption, external);
-  item.append(rank, anchor);
+  card.append(anchor, caption);
+  item.append(rank, card);
   return item;
 }
 

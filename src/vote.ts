@@ -1,7 +1,8 @@
 import "./site.css";
 import snapshot from "../data/kittens.json";
 import { createBallotBox, shuffled } from "./ballots";
-import { label, thumbUrl, videoUrl } from "./kittens";
+import { creditLine } from "./credits";
+import { images, label, sourceOf, thumbUrl, videoUrl } from "./kittens";
 import type { Kitten } from "./kittens";
 import { makeSwipeable } from "./swipe";
 
@@ -22,7 +23,9 @@ const EXIT_MS = reducedMotion ? 0 : 450;
 // Imgur answers requests for a deleted image with this placeholder.
 const REMOVED = { width: 161, height: 81 };
 
-const kittens = snapshot as Kitten[];
+// The built-in list is available at once; kittens from the other sources are
+// added when the page starts (see start()).
+let kittens = snapshot as Kitten[];
 const ballots = createBallotBox();
 let queue: Kitten[] = [];
 const cards = new Map<string, { el: HTMLElement; unbind: () => void }>();
@@ -70,12 +73,14 @@ function media(kitten: Kitten, onGone: () => void) {
   img.height = kitten.height;
   img.draggable = false;
   img.decoding = "async";
-  img.srcset = `${thumbUrl(kitten.id, "l")} 640w, ${thumbUrl(kitten.id, "h")} 1024w`;
+  const { small, large } = images(kitten);
+  img.srcset = `${small} 640w, ${large} 1024w`;
   img.sizes = "(min-width: 30rem) 26rem, 92vw";
-  img.src = thumbUrl(kitten.id, "h");
+  img.src = large;
   img.addEventListener("error", onGone);
   img.addEventListener("load", () => {
     if (
+      sourceOf(kitten) === "imgur" &&
       img.naturalWidth === REMOVED.width &&
       img.naturalHeight === REMOVED.height
     ) {
@@ -97,6 +102,8 @@ function buildCard(kitten: Kitten) {
   const title = document.createElement("span");
   title.textContent = label(kitten);
   caption.append(number, title);
+  const credit = creditLine(kitten);
+  if (credit) caption.append(credit);
 
   for (const [word, name] of [
     ["Yes", "yes"],
@@ -194,8 +201,9 @@ async function send(kitten: Kitten, yes: boolean) {
     return;
   }
 
-  // The vote wasn't counted, so let this kitten come round again later.
+  // The vote wasn't counted, so this kitten goes back to the end of the pile.
   ballots.forget(kitten.id);
+  if (!queue.some((k) => k.id === kitten.id)) queue = [...queue, kitten];
   const error = document.createElement("span");
   error.className = "kc-error";
   error.textContent =
@@ -258,4 +266,25 @@ document.addEventListener("keydown", (event) => {
   vote(event.key === "ArrowRight", true);
 });
 
-deal();
+/** Kittens the Worker has fetched from other sources, if any are set up. */
+async function fetched(): Promise<Kitten[]> {
+  try {
+    const response = await fetch("/api/kittens", {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { kittens?: Kitten[] };
+    return Array.isArray(body.kittens) ? body.kittens : [];
+  } catch {
+    return []; // carry on with the built-in kittens
+  }
+}
+
+async function start() {
+  const known = new Set(kittens.map((k) => k.id));
+  const extra = (await fetched()).filter((k) => !known.has(k.id));
+  kittens = [...kittens, ...extra];
+  deal();
+}
+
+void start();

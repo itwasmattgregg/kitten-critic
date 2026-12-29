@@ -33,11 +33,21 @@ function memoryStore(initial: Record<string, Tally> = {}): TallyStore {
   };
 }
 
-function deps(overrides: Partial<ApiDeps> = {}): ApiDeps {
+function deps(
+  overrides: Partial<ApiDeps> & { extra?: Kitten[] } = {},
+): ApiDeps {
+  const { extra = [], ...rest } = overrides;
+  const all = new Map(
+    [...["aaaaa", "bbbbb", "ccccc"].map(kitten), ...extra].map((k) => [
+      k.id,
+      k,
+    ]),
+  );
   return {
-    kittens: new Map(["aaaaa", "bbbbb", "ccccc"].map((id) => [id, kitten(id)])),
+    find: async (id) => all.get(id),
+    fetched: async () => extra,
     store: memoryStore(),
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -228,6 +238,53 @@ describe("GET /api/leaderboard", () => {
     );
     expect(asked).toBe(LEADERBOARD_SIZE);
     expect(LEADERBOARD_SIZE).toBe(50);
+  });
+});
+
+describe("GET /api/kittens", () => {
+  test("returns the fetched kittens, and they can be voted on", async () => {
+    const extra: Kitten[] = [
+      {
+        ...kitten("u_abc123"),
+        source: "unsplash",
+        image: {
+          small: "https://images.unsplash.com/s",
+          large: "https://images.unsplash.com/l",
+        },
+        page: "https://unsplash.com/photos/abc123",
+        credit: { name: "Kim Davies", url: "https://unsplash.com/@kim" },
+      },
+    ];
+    const d = deps({ extra });
+
+    const list = await handleApi(
+      new Request("https://kittens.example/api/kittens"),
+      d,
+    );
+    expect(list.status).toBe(200);
+    expect(list.headers.get("Cache-Control")).toContain("max-age=300");
+    expect(await list.json()).toEqual({ kittens: extra });
+
+    const voted = await handleApi(post({ id: "u_abc123", up: true }), d);
+    expect(voted.status).toBe(200);
+
+    const board = await handleApi(
+      new Request("https://kittens.example/api/leaderboard"),
+      d,
+    );
+    const { kittens } = (await board.json()) as { kittens: Kitten[] };
+    expect(kittens[0]).toMatchObject({
+      id: "u_abc123",
+      credit: { name: "Kim Davies" },
+    });
+  });
+
+  test("is empty when no other sources are set up", async () => {
+    const response = await handleApi(
+      new Request("https://kittens.example/api/kittens"),
+      deps(),
+    );
+    expect(await response.json()).toEqual({ kittens: [] });
   });
 });
 

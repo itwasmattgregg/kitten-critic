@@ -2,23 +2,53 @@ import snapshot from "../data/kittens.json";
 import type { Kitten } from "../src/kittens";
 import { handleApi } from "./api";
 import type { RateLimiter } from "./api";
+import { needsRefresh, readCatalog, refreshCatalog } from "./catalog";
+import { pexels } from "./sources/pexels";
+import type { SourceLoader } from "./sources/shared";
+import { unsplash } from "./sources/unsplash";
 import { createD1Store } from "./store";
 
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   VOTE_LIMITER?: RateLimiter;
+  // Secrets; each source is skipped when its key isn't set.
+  UNSPLASH_ACCESS_KEY?: string;
+  PEXELS_API_KEY?: string;
+  // Only for tests: point the sources at a stand-in server.
+  UNSPLASH_API_BASE?: string;
+  PEXELS_API_BASE?: string;
 }
 
-const kittens = new Map((snapshot as Kitten[]).map((k) => [k.id, k]));
+const builtIn = new Map((snapshot as Kitten[]).map((k) => [k.id, k]));
+const sources: SourceLoader<Env>[] = [unsplash, pexels];
+
+// One on-demand refresh at a time per Worker instance.
+let refreshing = false;
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
 
     if (pathname.startsWith("/api/")) {
+      const catalog = () => readCatalog(env.DB);
+
+      // The schedule normally keeps the sources fresh. This covers the gap
+      // right after a deploy or after a key is first added.
+      if (pathname === "/api/kittens" && !refreshing) {
+        if (needsRefresh(await catalog(), env, sources)) {
+          refreshing = true;
+          ctx.waitUntil(
+            refreshCatalog(env.DB, env, sources).finally(() => {
+              refreshing = false;
+            }),
+          );
+        }
+      }
+
       return handleApi(request, {
-        kittens,
+        find: async (id) => builtIn.get(id) ?? (await catalog()).byId.get(id),
+        fetched: async () => (await catalog()).kittens,
         store: createD1Store(env.DB),
         limiter: env.VOTE_LIMITER,
       });
@@ -28,5 +58,13 @@ export default {
     }
     // Everything else is a static file (see "assets" in wrangler.jsonc).
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      refreshCatalog(env.DB, env, sources).then((outcome) =>
+        console.log("Refreshed kitten sources", outcome),
+      ),
+    );
   },
 } satisfies ExportedHandler<Env>;
