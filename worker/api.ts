@@ -15,7 +15,10 @@ export interface RateLimiter {
 }
 
 export type ApiDeps = {
-  kittens: ReadonlyMap<string, Kitten>;
+  /** Looks a kitten up among everything the site currently shows. */
+  find(id: string): Promise<Kitten | undefined>;
+  /** Kittens from the fetched sources (everything except the built-in list). */
+  fetched(): Promise<Kitten[]>;
   store: TallyStore;
   limiter?: RateLimiter;
 };
@@ -70,7 +73,9 @@ async function vote(request: Request, deps: ApiDeps) {
   }
   // Only kittens from our own list can be voted on, so nothing a visitor
   // sends ever decides what the leaderboard shows.
-  if (!deps.kittens.has(id)) return json({ error: "unknown kitten" }, 404);
+  if (id.length > 64 || !(await deps.find(id))) {
+    return json({ error: "unknown kitten" }, 404);
+  }
 
   if (deps.limiter) {
     const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
@@ -86,13 +91,19 @@ async function vote(request: Request, deps: ApiDeps) {
 
 async function leaderboard(deps: ApiDeps) {
   const rows = await deps.store.top(LEADERBOARD_SIZE);
-  const kittens = rows.flatMap((row) => {
-    const kitten = deps.kittens.get(row.id);
+  const found = await Promise.all(rows.map((row) => deps.find(row.id)));
+  const kittens = rows.flatMap((row, index) => {
+    const kitten = found[index];
     return kitten && row.up > 0
       ? [{ ...kitten, up: row.up, down: row.down }]
       : [];
   });
   return json({ kittens }, 200, { "Cache-Control": "public, max-age=30" });
+}
+
+async function fetchedKittens(deps: ApiDeps) {
+  const kittens = await deps.fetched();
+  return json({ kittens }, 200, { "Cache-Control": "public, max-age=300" });
 }
 
 export async function handleApi(
@@ -108,11 +119,13 @@ export async function handleApi(
       }
       return await vote(request, deps);
     }
-    if (pathname === "/api/leaderboard") {
+    if (pathname === "/api/leaderboard" || pathname === "/api/kittens") {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return json({ error: "method not allowed" }, 405, { Allow: "GET" });
       }
-      return await leaderboard(deps);
+      return pathname === "/api/kittens"
+        ? await fetchedKittens(deps)
+        : await leaderboard(deps);
     }
   } catch (error) {
     console.error("API error", error);

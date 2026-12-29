@@ -13,13 +13,17 @@ Hot or not, for kittens. One kitten at a time: drag right for yes, left for no, 
   - `GET /api/leaderboard` returns the top fifty.
 - **Vote counts live in [Cloudflare D1](https://developers.cloudflare.com/d1/)**, one row per kitten. The table is created automatically the first time it is needed, so there are no migrations to run.
 - **Which kittens you have already judged is remembered in your browser** (`localStorage`). The server stores no cookies and nothing about visitors.
-- **The kittens are a snapshot** of Imgur's r/kittens gallery, in [`data/kittens.json`](./data/kittens.json). Photos and videos are loaded straight from Imgur. The site does not call the Imgur API when people visit.
+- **The kittens come from up to three places:**
+  - a built-in snapshot of Imgur's r/kittens gallery, in [`data/kittens.json`](./data/kittens.json);
+  - [Unsplash](https://unsplash.com) and [Pexels](https://www.pexels.com), if you give the Worker API keys for them (see [More kittens](#more-kittens-from-unsplash-and-pexels)). The Worker searches each for "kitten" four times a day and keeps the results in D1.
+
+  Photos and videos are always loaded straight from the site they came from, and Unsplash and Pexels photos are shown with a credit to the photographer.
 
 ### Keeping votes honest
 
 There are no accounts, so the aim is to stop casual abuse, not to be tamper-proof:
 
-- Votes are only accepted for kittens in the snapshot, so nothing a visitor sends decides what the leaderboard displays.
+- Votes are only accepted for kittens the site itself is currently showing, so nothing a visitor sends decides what the leaderboard displays.
 - Votes must come from the site's own pages (same-origin JSON requests).
 - Each address is limited to 120 votes a minute (`ratelimits` in [`wrangler.jsonc`](./wrangler.jsonc)).
 - A browser only shows each kitten once, but someone determined can still vote more than once for the same kitten.
@@ -57,10 +61,37 @@ The first time you run the browser tests, install the browser with `npx playwrig
 - all styles: [`src/site.css`](./src/site.css)
 - voting screen: [`src/vote.ts`](./src/vote.ts), card dragging in [`src/swipe.ts`](./src/swipe.ts), what the browser remembers in [`src/ballots.ts`](./src/ballots.ts)
 - leaderboard page: [`src/leaderboard.ts`](./src/leaderboard.ts)
-- API rules: [`worker/api.ts`](./worker/api.ts); D1 queries: [`worker/store.ts`](./worker/store.ts); Worker entry: [`worker/index.ts`](./worker/index.ts)
+- API rules: [`worker/api.ts`](./worker/api.ts); D1 queries: [`worker/store.ts`](./worker/store.ts); Worker entry and schedule: [`worker/index.ts`](./worker/index.ts)
+- Unsplash and Pexels: [`worker/sources/`](./worker/sources), saved by [`worker/catalog.ts`](./worker/catalog.ts); photographer credits: [`src/credits.ts`](./src/credits.ts)
 - security headers and old-URL redirects: [`public/_headers`](./public/_headers), [`public/_redirects`](./public/_redirects)
 
-### Refreshing the kittens
+### More kittens from Unsplash and Pexels
+
+Both are optional and independent. Without a key, that source is simply skipped.
+
+1. Get a free key from each: an Unsplash "Access Key" from <https://unsplash.com/developers>, and a Pexels API key from <https://www.pexels.com/api/>.
+2. Store them as Worker secrets (never in the repository):
+
+   ```sh
+   npx wrangler secret put UNSPLASH_ACCESS_KEY
+   ```
+
+   ```sh
+   npx wrangler secret put PEXELS_API_KEY
+   ```
+
+The new kittens appear within a minute or so of the next visit to the voting page, and are refreshed on a schedule after that (`triggers` in [`wrangler.jsonc`](./wrangler.jsonc)). Removing a secret removes that source's kittens at the next refresh.
+
+For local development, put the same two names in a file called `.dev.vars` (it is git-ignored):
+
+```
+UNSPLASH_ACCESS_KEY=...
+PEXELS_API_KEY=...
+```
+
+Both services have rules the site follows for you: photos are shown from their own servers, and each one carries a "Photo by … on Unsplash/Pexels" credit linking to the photographer. A new Unsplash key starts in "demo" mode (50 requests an hour), which is far more than the site uses.
+
+### Refreshing the Imgur snapshot
 
 The Imgur feed behind the snapshot stopped growing in 2025. If it ever changes, regenerate the list with your own [Imgur API client ID](https://api.imgur.com/oauth2/addclient) and commit the result:
 
