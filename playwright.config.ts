@@ -10,6 +10,9 @@ const vars = [
   `UNSPLASH_API_BASE:${mock}/unsplash`,
   "PEXELS_API_KEY:test-pexels-key",
   `PEXELS_API_BASE:${mock}/pexels`,
+  "RESCUEGROUPS_API_KEY:test-rescuegroups-key",
+  `RESCUEGROUPS_API_BASE:${mock}/rescuegroups`,
+  "ADOPTABLE_BLOCKED_ORGS:9999",
 ]
   .map((pair) => `--var ${pair}`)
   .join(" ");

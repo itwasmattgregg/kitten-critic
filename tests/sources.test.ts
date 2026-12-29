@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { pexelsPage, unsplashPage } from "../e2e/fixtures.mjs";
+import {
+  pexelsPage,
+  rescueGroupsPage,
+  unsplashPage,
+} from "../e2e/fixtures.mjs";
 import { parsePexels, pexels } from "../worker/sources/pexels";
+import {
+  parseRescueGroups,
+  rescueGroups,
+} from "../worker/sources/rescuegroups";
 import { httpsUrl } from "../worker/sources/shared";
 import { parseUnsplash, unsplash } from "../worker/sources/unsplash";
 
@@ -107,6 +115,87 @@ describe("Pexels", () => {
 
   test("rejects a malformed response", () => {
     expect(() => parsePexels({})).toThrow();
+  });
+});
+
+describe("RescueGroups (adoptable kittens)", () => {
+  test("keeps kittens with a picture, a rescue and somewhere to adopt them", () => {
+    const kittens = parseRescueGroups(rescueGroupsPage, new Set(["9999"]));
+    expect(kittens.map((k) => k.id)).toEqual(["a_10011", "a_10012"]);
+
+    expect(kittens[0]).toEqual({
+      id: "a_10011",
+      source: "adoptable",
+      title: "Biscuit",
+      kind: "image",
+      width: 500,
+      height: 667,
+      image: {
+        small:
+          "https://cdn.rescuegroups.org/1234/pictures/animals/10011/1_260.jpg",
+        large:
+          "https://cdn.rescuegroups.org/1234/pictures/animals/10011/1_500.jpg",
+      },
+      page: "https://happypaws.example/adopt/biscuit",
+      adoptable: {
+        org: "Happy Paws Rescue",
+        orgUrl: "https://happypaws.example/",
+        location: "Round Rock, TX",
+      },
+    });
+
+    // no listing of its own: links to the rescue; location falls back to the rescue's
+    expect(kittens[1]).toMatchObject({
+      title: "Mochi",
+      page: "https://happypaws.example/",
+      adoptable: { org: "Happy Paws Rescue", location: "Austin, TX" },
+    });
+  });
+
+  test("a rescue is only left out when it is on the blocked list", () => {
+    const ids = parseRescueGroups(rescueGroupsPage).map((k) => k.id);
+    expect(ids).toContain("a_10013");
+    expect(ids).not.toContain("a_10014"); // picture on another host
+    expect(ids).not.toContain("a_10015"); // not a kitten
+  });
+
+  test("rejects a malformed response", () => {
+    expect(() => parseRescueGroups({ errors: [] })).toThrow();
+  });
+
+  test("asks for available baby cats with the key, and honours the blocked list", async () => {
+    expect(rescueGroups.enabled({})).toBe(false);
+
+    let seen: { url: string; init?: RequestInit } | undefined;
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen = { url: String(input), init };
+      return Response.json(rescueGroupsPage);
+    }) as typeof fetch;
+
+    const kittens = await rescueGroups.load(
+      { RESCUEGROUPS_API_KEY: "secret", ADOPTABLE_BLOCKED_ORGS: " 9999 , 5 " },
+      fetcher,
+    );
+    expect(kittens.map((k) => k.id)).toEqual(["a_10011", "a_10012"]);
+
+    expect(seen!.url).toContain(
+      "https://api.rescuegroups.org/v5/public/animals/search/available/cats/?",
+    );
+    expect(seen!.init?.method).toBe("POST");
+    const headers = new Headers(seen!.init?.headers);
+    expect(headers.get("Authorization")).toBe("secret");
+    expect(headers.get("Content-Type")).toBe("application/vnd.api+json");
+    expect(JSON.parse(String(seen!.init?.body))).toEqual({
+      data: {
+        filters: [
+          {
+            fieldName: "animals.ageGroup",
+            operation: "equal",
+            criteria: "Baby",
+          },
+        ],
+      },
+    });
   });
 });
 

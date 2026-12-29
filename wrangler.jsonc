@@ -27,7 +27,8 @@
       "simple": { "limit": 120, "period": 60 },
     },
   ],
-  // Refresh the kittens fetched from Unsplash and Pexels four times a day.
+  // Refresh the fetched kittens (adoptable listings, Unsplash, Pexels) four
+  // times a day, so adopted kittens drop off promptly.
   "triggers": { "crons": ["17 */6 * * *"] },
   "observability": { "enabled": true },
 }
