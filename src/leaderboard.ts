@@ -1,5 +1,5 @@
 import "./site.css";
-import { creditLine } from "./credits";
+import { adoptableTag, creditLine } from "./credits";
 import { images, label, pageUrl, SOURCE_NAMES, sourceOf } from "./kittens";
 import type { Kitten } from "./kittens";
 
@@ -54,12 +54,17 @@ function tile(kitten: Ranked, index: number) {
     index === 0 ? images(kitten, "l", "h") : images(kitten, "m", "l");
   img.src = small;
   img.srcset = `${small} 1x, ${large} 2x`;
-  img.alt = `Number ${index + 1}: ${label(kitten)} (opens on ${SOURCE_NAMES[sourceOf(kitten)]} in a new tab)`;
+  const destination = kitten.adoptable
+    ? "adoption listing, opens in a new tab"
+    : `opens on ${SOURCE_NAMES[sourceOf(kitten)]} in a new tab`;
+  img.alt = `Number ${index + 1}: ${label(kitten)} (${destination})`;
   img.width = 4;
   img.height = 5;
   img.decoding = "async";
   if (index > 5) img.loading = "lazy";
   anchor.append(img);
+  const adoptable = adoptableTag(kitten);
+  if (adoptable) anchor.append(adoptable);
   if (kitten.kind === "video") {
     const tag = document.createElement("span");
     tag.className = "kc-rank-tag kc-label";

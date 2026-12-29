@@ -1327,3 +1327,21 @@ main {
   flex-wrap: wrap;
   row-gap: 0;
 }
+
+/* ───────────── Adoptable kittens ───────────── */
+
+/* a ticket pinned to the corner of the photo */
+.kc-adoptable {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
+  padding: 0.3rem 0.6rem;
+  border: 1.5px solid var(--ink);
+  background: var(--marker);
+  color: var(--ink);
+  font-weight: 700;
+  transform: rotate(3deg);
+  box-shadow: 2px 2px 0 var(--ink);
+  pointer-events: none;
+}

@@ -1,7 +1,7 @@
 import "./site.css";
 import snapshot from "../data/kittens.json";
 import { createBallotBox, shuffled } from "./ballots";
-import { creditLine } from "./credits";
+import { adoptableTag, creditLine } from "./credits";
 import { images, label, sourceOf, thumbUrl, videoUrl } from "./kittens";
 import type { Kitten } from "./kittens";
 import { makeSwipeable } from "./swipe";
@@ -88,6 +88,8 @@ function media(kitten: Kitten, onGone: () => void) {
     }
   });
   frame.append(img);
+  const tag = adoptableTag(kitten);
+  if (tag) frame.append(tag);
   return frame;
 }
 

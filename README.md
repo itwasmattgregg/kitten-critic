@@ -17,6 +17,8 @@ Hot or not, for kittens. One kitten at a time: drag right for yes, left for no, 
   - a built-in snapshot of Imgur's r/kittens gallery, in [`data/kittens.json`](./data/kittens.json);
   - [Unsplash](https://unsplash.com) and [Pexels](https://www.pexels.com), if you give the Worker API keys for them (see [More kittens](#more-kittens-from-unsplash-and-pexels)). The Worker searches each for "kitten" four times a day and keeps the results in D1.
 
+  - kittens that are **up for adoption right now**, from [RescueGroups.org](https://rescuegroups.org), if you give the Worker a key for it (see [Adoptable kittens](#adoptable-kittens)). They carry an "Adoptable" tag and a link to the rescue.
+
   Photos and videos are always loaded straight from the site they came from, and Unsplash and Pexels photos are shown with a credit to the photographer.
 
 ### Keeping votes honest
@@ -62,7 +64,7 @@ The first time you run the browser tests, install the browser with `npx playwrig
 - voting screen: [`src/vote.ts`](./src/vote.ts), card dragging in [`src/swipe.ts`](./src/swipe.ts), what the browser remembers in [`src/ballots.ts`](./src/ballots.ts)
 - leaderboard page: [`src/leaderboard.ts`](./src/leaderboard.ts)
 - API rules: [`worker/api.ts`](./worker/api.ts); D1 queries: [`worker/store.ts`](./worker/store.ts); Worker entry and schedule: [`worker/index.ts`](./worker/index.ts)
-- Unsplash and Pexels: [`worker/sources/`](./worker/sources), saved by [`worker/catalog.ts`](./worker/catalog.ts); photographer credits: [`src/credits.ts`](./src/credits.ts)
+- Unsplash, Pexels and adoptable kittens: [`worker/sources/`](./worker/sources), saved by [`worker/catalog.ts`](./worker/catalog.ts); photographer credits: [`src/credits.ts`](./src/credits.ts)
 - security headers and old-URL redirects: [`public/_headers`](./public/_headers), [`public/_redirects`](./public/_redirects)
 
 ### More kittens from Unsplash and Pexels
@@ -90,6 +92,28 @@ PEXELS_API_KEY=...
 ```
 
 Both services have rules the site follows for you: photos are shown from their own servers, and each one carries a "Photo by … on Unsplash/Pexels" credit linking to the photographer. A new Unsplash key starts in "demo" mode (50 requests an hour), which is far more than the site uses.
+
+### Adoptable kittens
+
+With a RescueGroups.org API key, the site mixes in kittens that rescues currently have up for adoption. Each one shows an "Adoptable" tag on the corner of its photo, the rescue's name and town, and a "Meet …" link to its adoption listing, on both the voting card and the leaderboard.
+
+They stay up to date on their own: the Worker re-fetches the list four times a day, asking only for cats listed as available and in the "Baby" age group. A kitten that has been adopted is gone from the pile and the leaderboard at the next refresh (its votes are kept but no longer shown).
+
+1. Ask for a free key with the form at <https://rescuegroups.org/services/adoptable-pet-data-api/>. Their terms ask you to describe the site, give its public address, and say if AI tools were used to build it (they were). Keys that go unused for 90 days are switched off; the schedule keeps this one in use.
+2. Store it as a Worker secret:
+
+   ```sh
+   npx wrangler secret put RESCUEGROUPS_API_KEY
+   ```
+
+For local development, add `RESCUEGROUPS_API_KEY=...` to `.dev.vars`.
+
+RescueGroups' [terms](https://rescuegroups.org/api-terms-of-service/) are followed like this:
+
+- Listings are refreshed at least daily (they are refreshed every six hours).
+- The rescue's name is shown with every animal, linked to its website.
+- If a rescue asks to be removed, add its RescueGroups organisation id to a comma-separated `ADOPTABLE_BLOCKED_ORGS` variable (`npx wrangler secret put ADOPTABLE_BLOCKED_ORGS`). Its kittens disappear at the next refresh.
+- The key is a secret and the listing data is never committed to this repository.
 
 ### Refreshing the Imgur snapshot
 

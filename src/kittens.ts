@@ -1,5 +1,5 @@
 /** Where a kitten's photo comes from. */
-export type Source = "imgur" | "unsplash" | "pexels";
+export type Source = "imgur" | "unsplash" | "pexels" | "adoptable";
 
 /**
  * One kitten. The Imgur ones are the snapshot in data/kittens.json; the rest
@@ -19,6 +19,11 @@ export type Kitten = {
   page?: string;
   /** Who to credit, and their profile on the source site. */
   credit?: { name: string; url: string };
+  /**
+   * Set for kittens that are up for adoption right now: the rescue looking
+   * after them. `page` is then the adoption listing.
+   */
+  adoptable?: { org: string; orgUrl?: string; location?: string };
 };
 
 const IMGUR = "https://i.imgur.com";
@@ -60,6 +65,7 @@ export const SOURCE_NAMES: Record<Source, string> = {
   imgur: "Imgur",
   unsplash: "Unsplash",
   pexels: "Pexels",
+  adoptable: "RescueGroups.org",
 };
 
 /** Link to a source's home page, tagged the way Unsplash asks for. */
@@ -68,6 +74,7 @@ export const SOURCE_URLS: Record<Source, string> = {
   unsplash:
     "https://unsplash.com/?utm_source=kitten_critic&utm_medium=referral",
   pexels: "https://www.pexels.com",
+  adoptable: "https://rescuegroups.org",
 };
 
 export function label(kitten: Pick<Kitten, "title">) {

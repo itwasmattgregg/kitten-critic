@@ -212,7 +212,13 @@ test("kittens from Unsplash and Pexels join the pile, credited to their photogra
       },
       { timeout: 15_000 },
     )
-    .toEqual(["p_1170986", "u_LBI7cgq3pbM", "u_Tn8DLxwuDMA"]);
+    .toEqual([
+      "a_10011",
+      "a_10012",
+      "p_1170986",
+      "u_LBI7cgq3pbM",
+      "u_Tn8DLxwuDMA",
+    ]);
 
   // Vote for one directly, then find it on the leaderboard with its credit.
   const vote = await request.post("/api/vote", {
@@ -254,13 +260,89 @@ test("kittens from Unsplash and Pexels join the pile, credited to their photogra
     builtIn.map((k) => k.id),
   );
   await page.goto("/kittens");
-  await expect(page.locator("[data-progress]")).toHaveText("3 to go");
+  await expect(page.locator("[data-progress]")).toHaveText("5 to go");
   const credit = page.locator('.kc-card[data-pos="0"] .kc-credit');
-  await expect(credit).toHaveText(/^Photo by .+ on (Unsplash|Pexels)$/);
+  await expect(credit).toHaveText(
+    /^(Photo by .+ on (Unsplash|Pexels)|Up for adoption from Happy Paws Rescue in .+\. Meet .+)$/,
+  );
   await expect(credit.getByRole("link")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Vote yes" }).click();
   await expect(page.locator("[data-status]")).toHaveText(/^Yes\. /);
+  await expect(page.locator("[data-progress]")).toHaveText("4 to go");
+  expect(errors).toEqual([]);
+});
+
+test("adoptable kittens carry an Adoptable tag and the rescue to contact", async ({
+  page,
+  request,
+}) => {
+  const errors = trackErrors(page);
+  await expect
+    .poll(
+      async () => {
+        const { kittens } = await (await request.get("/api/kittens")).json();
+        return kittens.filter((k: { adoptable?: unknown }) => k.adoptable)
+          .length;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(2); // the blocked rescue's kitten is left out
+
+  expect(
+    (
+      await request.post("/api/vote", { data: { id: "a_10011", up: true } })
+    ).status(),
+  ).toBe(200);
+  // a kitten from the blocked rescue can't be voted on
+  expect(
+    (
+      await request.post("/api/vote", { data: { id: "a_10013", up: true } })
+    ).status(),
+  ).toBe(404);
+
+  // Leaderboard: tagged, credited to the rescue, linked to the listing.
+  await page.goto("/leaderboard");
+  const tile = page.locator(".kc-rank", { hasText: "Biscuit" });
+  await expect(tile.locator(".kc-adoptable")).toHaveText("Adoptable");
+  await expect(
+    tile.getByRole("link", { name: "Happy Paws Rescue" }),
+  ).toHaveAttribute("href", "https://happypaws.example/");
+  await expect(
+    tile.getByRole("link", { name: "Meet Biscuit" }),
+  ).toHaveAttribute("href", "https://happypaws.example/adopt/biscuit");
+  // other kittens are not tagged
+  await request.post("/api/vote", { data: { id: "p_1170986", up: true } });
+  await page.reload();
+  await expect(
+    page
+      .locator(".kc-rank", { hasText: "Grey kitten on floor" })
+      .locator(".kc-adoptable"),
+  ).toHaveCount(0);
+
+  // Voting screen: with only the adoptable kittens left, the tag is on the card.
+  const builtIn = (
+    await import("../data/kittens.json", { with: { type: "json" } })
+  ).default;
+  await page.evaluate(
+    (ids) => {
+      const votes: Record<string, string> = {};
+      for (const id of ids) votes[id] = "skipped";
+      localStorage.setItem("kc.votes", JSON.stringify(votes));
+    },
+    [
+      ...builtIn.map((k) => k.id),
+      "p_1170986",
+      "u_LBI7cgq3pbM",
+      "u_Tn8DLxwuDMA",
+    ],
+  );
+  await page.goto("/kittens");
   await expect(page.locator("[data-progress]")).toHaveText("2 to go");
+  const card = page.locator('.kc-card[data-pos="0"]');
+  await expect(card.locator(".kc-adoptable")).toBeVisible();
+  await expect(card.locator(".kc-credit")).toContainText(
+    "Up for adoption from Happy Paws Rescue",
+  );
   expect(errors).toEqual([]);
 });
